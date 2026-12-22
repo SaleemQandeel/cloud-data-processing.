@@ -1,0 +1,6 @@
+# Runtime for local Spark jobs (Fabric and Databricks already provide PySpark).
+pyspark>=3.5.0,<4.0.0
+
+# Optional: enables strict Draft-07 JSON Schema validation in tests/test_contract.py.
+# The tests still run (with the built-in validator) when jsonschema is not installed.
+jsonschema>=4.20.0
