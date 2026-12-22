@@ -1,0 +1,25 @@
+{
+    "name": "cloud-data-processing-backend",
+    "version": "1.0.0",
+    "description": "",
+    "main": "index.js",
+    "scripts": {
+        "start": "nodemon index.js"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "type": "commonjs",
+    "dependencies": {
+        "@azure/msal-node": "^7.2.5",
+        "axios": "^1.22.0",
+        "cors": "^2.8.6",
+        "dotenv": "^18.0.10",
+        "express": "^5.3.0",
+        "mongoose": "^9.13.6",
+        "multer": "^2.5.0"
+    },
+    "devDependencies": {
+        "nodemon": "^3.1.14"
+    }
+}
