@@ -1,9 +1,15 @@
 const multer = require("multer");
 const path = require("path");
+const fs = require("fs");
+
+// Create uploads folder automatically if it does not exist
+const uploadDirectory = path.join(__dirname, "..", "uploads");
+
+fs.mkdirSync(uploadDirectory, { recursive: true });
 
 const storage = multer.diskStorage({
     destination: function(req, file, callback) {
-        callback(null, "uploads/");
+        callback(null, uploadDirectory);
     },
 
     filename: function(req, file, callback) {

@@ -8,6 +8,22 @@ const {
     getJobResults
 } = require("../services/fabricService");
 
+function formatError(error) {
+    if (!error) {
+        return null;
+    }
+
+    if (typeof error === "string") {
+        return error;
+    }
+
+    try {
+        return JSON.stringify(error);
+    } catch (formattingError) {
+        return String(error);
+    }
+}
+
 async function monitorJobInBackground(jobId, fabricJobId) {
     try {
         const result = await waitForJobCompletion(
@@ -23,14 +39,16 @@ async function monitorJobInBackground(jobId, fabricJobId) {
             status: result.status,
             fabricStatus: result.status,
             completedAt: result.endTimeUtc || new Date().toISOString(),
-            error: result.failureReason || null
+            error: formatError(result.failureReason)
         });
 
     } catch (error) {
         await Job.update(jobId, {
             status: "Failed",
-            error: error.response && error.response.data ?
-                error.response.data : error.message,
+            error: formatError(
+                error.response && error.response.data ?
+                error.response.data : error.message
+            ),
             completedAt: new Date().toISOString()
         });
     }
@@ -57,6 +75,8 @@ async function createNewJob(req, res) {
         });
     }
 
+    let jobId = null;
+
     try {
         const selectedDataset = await Dataset.findOne({
             id: datasetId
@@ -69,7 +89,7 @@ async function createNewJob(req, res) {
             });
         }
 
-        const jobId = randomUUID();
+        jobId = randomUUID();
 
         const job = {
             id: jobId,
@@ -132,11 +152,30 @@ async function createNewJob(req, res) {
     } catch (error) {
         console.error("Job submission error:", error.message);
 
+        const errorMessage = formatError(
+            error.response && error.response.data ?
+            error.response.data : error.message
+        );
+
+        if (jobId) {
+            try {
+                await Job.update(jobId, {
+                    status: "Failed",
+                    error: errorMessage,
+                    completedAt: new Date().toISOString()
+                });
+            } catch (updateError) {
+                console.error(
+                    "Failed to update job status:",
+                    updateError.message
+                );
+            }
+        }
+
         return res.status(500).json({
             success: false,
             message: "Failed to submit job to Microsoft Fabric",
-            error: error.response && error.response.data ?
-                error.response.data : error.message
+            error: errorMessage
         });
     }
 }
@@ -220,8 +259,10 @@ async function getJobResultsByJobId(req, res) {
         return res.status(500).json({
             success: false,
             message: "Failed to retrieve job results",
-            error: error.response && error.response.data ?
+            error: formatError(
+                error.response && error.response.data ?
                 error.response.data : error.message
+            ),
         });
     }
 }
