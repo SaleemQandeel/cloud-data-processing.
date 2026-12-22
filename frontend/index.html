@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NYC Taxi Cloud Spark Analytics | SICT 4313</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav class="navbar navbar-dark navbar-academic mb-3">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <span class="navbar-brand mb-0 h1 fs-5">
+        Cloud Spark Data Processing Service — NYC Taxi Analytics
+      </span>
+      <div class="d-flex align-items-center gap-2">
+        <div class="form-check form-switch text-white mb-0">
+          <input class="form-check-input" type="checkbox" role="switch" id="mockModeSwitch">
+          <label class="form-check-label small" for="mockModeSwitch">Demo Mode (Mock JSON)</label>
+        </div>
+        <span id="localModeBadge" class="badge bg-secondary d-none">Local (Backend Disconnected)</span>
+        <span id="connectionBadge" class="badge bg-info text-dark">Demo Mode</span>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container pb-5">
+    <div id="alertBox" aria-live="polite"></div>
+
+    <div id="localModeBar" class="alert alert-secondary py-2 small mb-3 d-none" role="status">
+      <strong>Local (Backend Disconnected):</strong> the live backend is not reachable.
+      Static Benchmark data (<code>benchmark_results.json</code>) and Demo Mode (Mock JSON) still work.
+    </div>
+
+    <!-- Run Meta Strip -->
+    <div id="metaBanner" class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 py-2 small">
+      <div>
+        <strong>Active Run:</strong> <span id="metaRunId">-</span> |
+        <strong>Months:</strong> <span id="metaMonths">-</span> |
+        <strong>Spark:</strong> <span id="metaSpark">-</span> |
+        <strong>Cluster:</strong> <span id="metaCluster">-</span> |
+        <strong>OneLake Output:</strong> <code id="metaResultFile">-</code>
+      </div>
+      <div>
+        <button class="btn btn-sm btn-outline-primary" type="button" id="loadDemoBtn">Load Mock Result</button>
+      </div>
+    </div>
+
+    <ul class="nav nav-tabs mb-4" id="dashboardTabs" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="upload-tab" data-bs-toggle="tab" data-bs-target="#tab-upload" type="button" role="tab">
+          1. Upload &amp; Run Spark Job
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="overview-tab" data-bs-toggle="tab" data-bs-target="#tab-overview" type="button" role="tab">
+          2. Data Prep &amp; Overview
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="analytics-tab" data-bs-toggle="tab" data-bs-target="#tab-analytics" type="button" role="tab">
+          3. Time &amp; Zone Analytics
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="models-tab" data-bs-toggle="tab" data-bs-target="#tab-models" type="button" role="tab">
+          4. MLlib Models &amp; Timings
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="jobs-tab" data-bs-toggle="tab" data-bs-target="#tab-jobs" type="button" role="tab">
+          5. Job History
+        </button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link" id="benchmark-tab" data-bs-toggle="tab" data-bs-target="#tab-benchmark" type="button" role="tab">
+          6. Benchmark (Speedup &amp; Efficiency)
+        </button>
+      </li>
+    </ul>
+
+    <div class="tab-content">
+      <!-- TAB 1: UPLOAD & SUBMIT -->
+      <div class="tab-pane fade show active" id="tab-upload" role="tabpanel">
+        <div class="row g-4">
+          <div class="col-lg-5">
+            <div class="card mb-4">
+              <div class="card-header">Upload Dataset (Parquet, CSV, JSON)</div>
+              <div class="card-body">
+                <form id="uploadForm">
+                  <div class="mb-3">
+                    <label for="datasetFileInput" class="form-label">Dataset File</label>
+                    <input class="form-control" type="file" id="datasetFileInput" accept=".parquet,.csv,.json" required>
+                    <div class="form-text">Stored in Microsoft Fabric OneLake (<code>Files/inputs/</code> in Lakehouse <code>taxi_lakehouse</code>).</div>
+                  </div>
+                  <button type="submit" class="btn btn-primary" id="uploadSubmitBtn">Upload Dataset</button>
+                </form>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">Configure &amp; Submit Fabric Spark Job</div>
+              <div class="card-body">
+                <form id="jobForm">
+                  <div class="mb-3">
+                    <label for="datasetSelect" class="form-label">Select Dataset</label>
+                    <select class="form-select" id="datasetSelect" required></select>
+                  </div>
+                  <div class="mb-3">
+                    <label for="missingStrategySelect" class="form-label">Missing Values Handling</label>
+                    <select class="form-select" id="missingStrategySelect">
+                      <option value="drop">Drop rows with null required fields</option>
+                      <option value="fill_mean">Fill missing numeric features with mean</option>
+                      <option value="none">Keep nulls as-is</option>
+                    </select>
+                  </div>
+                  <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="dropDuplicatesCheck" checked>
+                    <label class="form-check-label" for="dropDuplicatesCheck">Remove duplicate records</label>
+                  </div>
+                  <div class="mb-3">
+                    <label for="filterExprInput" class="form-label">Additional Filter (optional)</label>
+                    <input type="text" class="form-control" id="filterExprInput" placeholder="e.g. passenger_count <= 4">
+                  </div>
+                  <div class="row g-2 mb-3">
+                    <div class="col-6">
+                      <label for="kClustersInput" class="form-label">K-Means (k)</label>
+                      <input type="number" class="form-control" id="kClustersInput" value="4" min="2" max="10">
+                    </div>
+                    <div class="col-6">
+                      <label for="monthsInput" class="form-label">Months</label>
+                      <input type="text" class="form-control" id="monthsInput" value="" placeholder="All months (optional): 2024-01,2024-02">
+                    </div>
+                  </div>
+                  <div class="mb-3">
+                    <label for="operationsInput" class="form-label">Data Prep Operations (optional)</label>
+                    <input type="text" class="form-control" id="operationsInput" value="all" placeholder="all or drop_missing, fill_mean, drop_duplicates, sanity_filter, month_filter, filter_expr">
+                    <div class="form-text">Passed to the notebook Parameters cell as <code>operations</code>.</div>
+                  </div>
+                  <button type="submit" class="btn btn-success w-100">Submit PySpark Job</button>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-7">
+            <div class="card">
+              <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Available Datasets in OneLake (<code>Files/inputs/</code>)</span>
+                <button class="btn btn-sm btn-outline-secondary" type="button" onclick="loadDatasets()">Refresh</button>
+              </div>
+              <div class="card-body p-0">
+                <div class="table-responsive">
+                  <table class="table table-sm table-hover mb-0">
+                    <thead class="table-light">
+                      <tr>
+                        <th>ID</th>
+                        <th>Filename</th>
+                        <th>Format</th>
+                        <th>Size</th>
+                        <th>Uploaded At</th>
+                      </tr>
+                    </thead>
+                    <tbody id="datasetsTbody">
+                      <tr><td colspan="5" class="text-center text-muted py-3">No datasets loaded.</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: DATA PREP & OVERVIEW -->
+      <div class="tab-pane fade" id="tab-overview" role="tabpanel">
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-4 col-lg"><div class="kpi-box"><div class="kpi-label">Total Trips</div><div class="kpi-value" id="kpiTotalTrips">-</div></div></div>
+          <div class="col-6 col-md-4 col-lg"><div class="kpi-box"><div class="kpi-label">Avg Fare</div><div class="kpi-value" id="kpiAvgFare">-</div></div></div>
+          <div class="col-6 col-md-4 col-lg"><div class="kpi-box"><div class="kpi-label">Avg Distance</div><div class="kpi-value" id="kpiAvgDist">-</div></div></div>
+          <div class="col-6 col-md-6 col-lg"><div class="kpi-box"><div class="kpi-label">Avg Duration</div><div class="kpi-value" id="kpiAvgDur">-</div></div></div>
+          <div class="col-12 col-md-6 col-lg"><div class="kpi-box"><div class="kpi-label">Total Revenue</div><div class="kpi-value" id="kpiRevenue">-</div></div></div>
+        </div>
+
+        <div class="row g-4">
+          <div class="col-lg-6">
+            <div class="card h-100">
+              <div class="card-header">Data Preparation Summary (Before vs After)</div>
+              <div class="card-body">
+                <div class="row g-2 mb-3">
+                  <div class="col-4"><div class="kpi-box"><div class="kpi-label">Raw Rows</div><div class="kpi-value fs-5" id="prepRawRows">-</div></div></div>
+                  <div class="col-4"><div class="kpi-box"><div class="kpi-label">Clean Rows</div><div class="kpi-value fs-5" id="prepCleanRows">-</div></div></div>
+                  <div class="col-4"><div class="kpi-box"><div class="kpi-label">Columns</div><div class="kpi-value fs-5" id="prepColCount">-</div></div></div>
+                </div>
+                <h2 class="h6">Cleaning Operations Applied</h2>
+                <ul class="small mb-3" id="prepOpsList"><li class="text-muted">No run loaded.</li></ul>
+                <h2 class="h6">Missing Values &amp; Distinct Counts (Raw Data)</h2>
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light">
+                      <tr><th>Column</th><th>Missing (%)</th><th>Distinct</th></tr>
+                    </thead>
+                    <tbody id="prepColStatsTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-6">
+            <div class="card h-100">
+              <div class="card-header">Numeric Measures (Cleaned Data)</div>
+              <div class="card-body">
+                <div class="table-responsive mb-3">
+                  <table class="table table-sm table-bordered">
+                    <thead class="table-light">
+                      <tr><th>Column</th><th>Min</th><th>Max</th><th>Mean</th><th>Median</th><th>Stddev</th></tr>
+                    </thead>
+                    <tbody id="prepNumericTbody"></tbody>
+                  </table>
+                </div>
+                <h2 class="h6">Feature Correlation with Fare Amount</h2>
+                <div class="chart-box"><canvas id="corrChart"></canvas></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: TIME & ZONE ANALYTICS -->
+      <div class="tab-pane fade" id="tab-analytics" role="tabpanel">
+        <div class="row g-4 mb-4">
+          <div class="col-lg-7">
+            <div class="card h-100">
+              <div class="card-header">Trips &amp; Average Fare by Hour of Day (0–23)</div>
+              <div class="card-body"><div class="chart-box"><canvas id="hourChart"></canvas></div></div>
+            </div>
+          </div>
+          <div class="col-lg-5">
+            <div class="card h-100">
+              <div class="card-header">Trips by Weekday (Mon–Sun)</div>
+              <div class="card-body"><div class="chart-box"><canvas id="weekdayChart"></canvas></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">Top 10 Pickup Zones (PULocationID)</div>
+          <div class="card-body">
+            <div class="row g-4 align-items-center">
+              <div class="col-lg-6">
+                <div class="chart-box"><canvas id="zonesChart"></canvas></div>
+              </div>
+              <div class="col-lg-6">
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light">
+                      <tr><th>#</th><th>Zone ID</th><th>Zone Name</th><th>Trips</th><th>Avg Fare ($)</th></tr>
+                    </thead>
+                    <tbody id="topZonesTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: MLLIB MODELS & TIMINGS -->
+      <div class="tab-pane fade" id="tab-models" role="tabpanel">
+        <div class="row g-4 mb-4">
+          <div class="col-lg-6">
+            <div class="card h-100">
+              <div class="card-header">Linear Regression (Target: <code>fare_amount</code>)</div>
+              <div class="card-body">
+                <div class="row g-2 mb-3">
+                  <div class="col-4"><div class="kpi-box"><div class="kpi-label">RMSE</div><div class="kpi-value fs-5" id="lrRmse">-</div></div></div>
+                  <div class="col-4"><div class="kpi-box"><div class="kpi-label">MAE</div><div class="kpi-value fs-5" id="lrMae">-</div></div></div>
+                  <div class="col-4"><div class="kpi-box"><div class="kpi-label">R² Score</div><div class="kpi-value fs-5" id="lrR2">-</div></div></div>
+                </div>
+                <p class="small text-muted mb-2" id="lrMetaText">Train / Test split info</p>
+                <div class="chart-box mb-3"><canvas id="lrScatterChart"></canvas></div>
+                <h2 class="h6">Model Coefficients</h2>
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light"><tr><th>Feature</th><th>Coefficient</th></tr></thead>
+                    <tbody id="lrCoefTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-6">
+            <div class="card h-100">
+              <div class="card-header">K-Means Clustering (Distance vs Fare)</div>
+              <div class="card-body">
+                <div class="row g-2 mb-3">
+                  <div class="col-6"><div class="kpi-box"><div class="kpi-label">Clusters (k)</div><div class="kpi-value fs-5" id="kmK">-</div></div></div>
+                  <div class="col-6"><div class="kpi-box"><div class="kpi-label">Silhouette Score</div><div class="kpi-value fs-5" id="kmSilhouette">-</div></div></div>
+                </div>
+                <div class="chart-box mb-3"><canvas id="kmScatterChart"></canvas></div>
+                <h2 class="h6">Cluster Sizes &amp; Centroids</h2>
+                <div class="table-responsive">
+                  <table class="table table-sm table-bordered mb-0">
+                    <thead class="table-light"><tr><th>Cluster</th><th>Size</th><th>Avg Distance (mi)</th><th>Avg Fare ($)</th></tr></thead>
+                    <tbody id="kmClustersTbody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Spark Stage Timings (for Performance Benchmarking)</span>
+            <span class="small text-muted" id="timingsClusterNote">-</span>
+          </div>
+          <div class="card-body">
+            <div class="chart-box"><canvas id="timingsChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: JOB HISTORY -->
+      <div class="tab-pane fade" id="tab-jobs" role="tabpanel">
+        <div class="card">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Microsoft Fabric Job Monitoring &amp; History <span id="liveElapsed" class="badge bg-warning text-dark d-none ms-2">Elapsed 00:00</span></span>
+            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="loadJobs()">Refresh</button>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Job ID</th>
+                    <th>Dataset</th>
+                    <th>Fabric Run ID</th>
+                    <th>Status</th>
+                    <th>Start Time</th>
+                    <th>End Time</th>
+                    <th>Duration (s)</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="jobsTbody">
+                  <tr><td colspan="8" class="text-center text-muted py-3">No jobs yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 6: BENCHMARK -->
+      <div class="tab-pane fade" id="tab-benchmark" role="tabpanel">
+        <div class="card mb-4">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span>Manual Fabric Benchmark — Speedup &amp; Efficiency (<code>benchmark_results.json</code>)</span>
+            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="loadBenchmark()">Refresh</button>
+          </div>
+          <div class="card-body">
+            <p class="small text-muted mb-3" id="benchmarkMeta">Loading benchmark_results.json ...</p>
+            <div class="row g-4">
+              <div class="col-lg-6">
+                <h2 class="h6">Speedup (T1 / Tn) vs Executors</h2>
+                <div class="chart-box"><canvas id="speedupChart"></canvas></div>
+              </div>
+              <div class="col-lg-6">
+                <h2 class="h6">Efficiency (Speedup / N) vs Executors</h2>
+                <div class="chart-box"><canvas id="efficiencyChart"></canvas></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">Measured Rounds (actual executors, fixed partitions, rows, per-task timings)</div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-sm table-bordered align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Executors (req / actual)</th>
+                    <th>Partitions</th>
+                    <th>Rows (groupBy)</th>
+                    <th>Avg groupBy (s)</th>
+                    <th>Avg ML (s)</th>
+                    <th>groupBy Speedup</th>
+                    <th>groupBy Efficiency</th>
+                    <th>ML Speedup</th>
+                    <th>ML Efficiency</th>
+                  </tr>
+                </thead>
+                <tbody id="benchmarkTbody">
+                  <tr><td colspan="9" class="text-center text-muted py-3">No benchmark data loaded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <p class="small text-muted mt-3 mb-0">
+          The manual benchmark notebook (<code>Fabric_Taxi_Benchmark.ipynb</code>) writes
+          <code>Files/benchmarks/benchmark_results.json</code> in OneLake after every round (N executors).
+          Copy that file next to <code>index.html</code> as <code>benchmark_results.json</code> to refresh these charts.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
+

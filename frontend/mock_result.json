@@ -1,0 +1,632 @@
+{
+  "schema_version": "1.0",
+  "meta": {
+    "run_id": "20261210T101500",
+    "generated_at": "2026-12-10T10:16:12Z",
+    "months": [
+      "2024-01"
+    ],
+    "rows_raw": 2964624,
+    "rows_clean": 2841910,
+    "spark_version": "3.5.0",
+    "workers": 2,
+    "cores": 4,
+    "output_dir": "Files/outputs/20261210T101500",
+    "result_file": "Files/outputs/20261210T101500/result.json",
+    "output_files": {
+      "data_prep": "Files/outputs/20261210T101500/tasks/data_prep.json",
+      "overview": "Files/outputs/20261210T101500/tasks/overview.json",
+      "time_aggregation": "Files/outputs/20261210T101500/tasks/time_aggregation.json",
+      "top_zones": "Files/outputs/20261210T101500/tasks/top_zones.json",
+      "feature_correlation": "Files/outputs/20261210T101500/tasks/feature_correlation.json",
+      "linear_regression": "Files/outputs/20261210T101500/tasks/linear_regression.json",
+      "kmeans": "Files/outputs/20261210T101500/tasks/kmeans.json"
+    }
+  },
+  "overview": {
+    "total_trips": 2841910,
+    "avg_fare": 18.42,
+    "avg_distance_miles": 3.31,
+    "avg_duration_min": 14.85,
+    "total_revenue": 76842150.45
+  },
+  "by_hour": [
+    {
+      "hour": 0,
+      "trips": 74200,
+      "avg_fare": 19.8
+    },
+    {
+      "hour": 1,
+      "trips": 51300,
+      "avg_fare": 19.2
+    },
+    {
+      "hour": 2,
+      "trips": 35900,
+      "avg_fare": 18.7
+    },
+    {
+      "hour": 3,
+      "trips": 24100,
+      "avg_fare": 19.4
+    },
+    {
+      "hour": 4,
+      "trips": 18400,
+      "avg_fare": 22.6
+    },
+    {
+      "hour": 5,
+      "trips": 21200,
+      "avg_fare": 24.1
+    },
+    {
+      "hour": 6,
+      "trips": 48900,
+      "avg_fare": 20.3
+    },
+    {
+      "hour": 7,
+      "trips": 92500,
+      "avg_fare": 17.9
+    },
+    {
+      "hour": 8,
+      "trips": 124600,
+      "avg_fare": 17.4
+    },
+    {
+      "hour": 9,
+      "trips": 131800,
+      "avg_fare": 17.8
+    },
+    {
+      "hour": 10,
+      "trips": 136400,
+      "avg_fare": 18.0
+    },
+    {
+      "hour": 11,
+      "trips": 144200,
+      "avg_fare": 18.1
+    },
+    {
+      "hour": 12,
+      "trips": 154800,
+      "avg_fare": 18.3
+    },
+    {
+      "hour": 13,
+      "trips": 160100,
+      "avg_fare": 18.6
+    },
+    {
+      "hour": 14,
+      "trips": 169500,
+      "avg_fare": 19.1
+    },
+    {
+      "hour": 15,
+      "trips": 175200,
+      "avg_fare": 19.3
+    },
+    {
+      "hour": 16,
+      "trips": 176900,
+      "avg_fare": 19.7
+    },
+    {
+      "hour": 17,
+      "trips": 192400,
+      "avg_fare": 18.8
+    },
+    {
+      "hour": 18,
+      "trips": 204100,
+      "avg_fare": 17.9
+    },
+    {
+      "hour": 19,
+      "trips": 186300,
+      "avg_fare": 17.6
+    },
+    {
+      "hour": 20,
+      "trips": 163500,
+      "avg_fare": 17.8
+    },
+    {
+      "hour": 21,
+      "trips": 154200,
+      "avg_fare": 18.2
+    },
+    {
+      "hour": 22,
+      "trips": 136800,
+      "avg_fare": 18.7
+    },
+    {
+      "hour": 23,
+      "trips": 104710,
+      "avg_fare": 19.5
+    }
+  ],
+  "by_weekday": [
+    {
+      "weekday": 1,
+      "name": "Mon",
+      "trips": 368400,
+      "avg_fare": 18.9
+    },
+    {
+      "weekday": 2,
+      "name": "Tue",
+      "trips": 402100,
+      "avg_fare": 18.4
+    },
+    {
+      "weekday": 3,
+      "name": "Wed",
+      "trips": 429500,
+      "avg_fare": 18.5
+    },
+    {
+      "weekday": 4,
+      "name": "Thu",
+      "trips": 448200,
+      "avg_fare": 18.8
+    },
+    {
+      "weekday": 5,
+      "name": "Fri",
+      "trips": 441800,
+      "avg_fare": 18.6
+    },
+    {
+      "weekday": 6,
+      "name": "Sat",
+      "trips": 405600,
+      "avg_fare": 17.5
+    },
+    {
+      "weekday": 7,
+      "name": "Sun",
+      "trips": 346310,
+      "avg_fare": 18.3
+    }
+  ],
+  "top_zones": [
+    {
+      "zone_id": 132,
+      "zone_name": null,
+      "trips": 145210,
+      "avg_fare": 61.4
+    },
+    {
+      "zone_id": 237,
+      "zone_name": null,
+      "trips": 138450,
+      "avg_fare": 13.8
+    },
+    {
+      "zone_id": 161,
+      "zone_name": null,
+      "trips": 134900,
+      "avg_fare": 15.6
+    },
+    {
+      "zone_id": 236,
+      "zone_name": null,
+      "trips": 127600,
+      "avg_fare": 14.1
+    },
+    {
+      "zone_id": 162,
+      "zone_name": null,
+      "trips": 109420,
+      "avg_fare": 16.0
+    },
+    {
+      "zone_id": 186,
+      "zone_name": null,
+      "trips": 103150,
+      "avg_fare": 17.4
+    },
+    {
+      "zone_id": 230,
+      "zone_name": null,
+      "trips": 99800,
+      "avg_fare": 18.2
+    },
+    {
+      "zone_id": 142,
+      "zone_name": null,
+      "trips": 96200,
+      "avg_fare": 15.3
+    },
+    {
+      "zone_id": 138,
+      "zone_name": null,
+      "trips": 94110,
+      "avg_fare": 42.7
+    },
+    {
+      "zone_id": 239,
+      "zone_name": null,
+      "trips": 89740,
+      "avg_fare": 14.9
+    }
+  ],
+  "models": {
+    "linear_regression": {
+      "target": "fare_amount",
+      "features": [
+        "trip_distance",
+        "duration_min",
+        "passenger_count",
+        "pickup_hour",
+        "PULocationID"
+      ],
+      "intercept": 3.4512,
+      "coefficients": {
+        "trip_distance": 2.7418,
+        "duration_min": 0.4125,
+        "passenger_count": 0.0841,
+        "pickup_hour": 0.0312,
+        "PULocationID": -0.0024
+      },
+      "metrics": {
+        "rmse": 3.8412,
+        "mae": 2.1945,
+        "r2": 0.9124
+      },
+      "train_rows": 2273528,
+      "test_rows": 568382,
+      "sample_predictions": [
+        {
+          "actual": 10.5,
+          "predicted": 10.9
+        },
+        {
+          "actual": 14.0,
+          "predicted": 13.7
+        },
+        {
+          "actual": 22.5,
+          "predicted": 21.8
+        },
+        {
+          "actual": 8.0,
+          "predicted": 8.6
+        },
+        {
+          "actual": 31.0,
+          "predicted": 29.4
+        },
+        {
+          "actual": 17.5,
+          "predicted": 18.2
+        },
+        {
+          "actual": 52.0,
+          "predicted": 48.9
+        },
+        {
+          "actual": 12.0,
+          "predicted": 12.4
+        },
+        {
+          "actual": 26.5,
+          "predicted": 27.1
+        },
+        {
+          "actual": 19.0,
+          "predicted": 18.4
+        },
+        {
+          "actual": 7.5,
+          "predicted": 8.1
+        },
+        {
+          "actual": 41.0,
+          "predicted": 39.5
+        },
+        {
+          "actual": 15.5,
+          "predicted": 16.0
+        },
+        {
+          "actual": 28.5,
+          "predicted": 27.9
+        },
+        {
+          "actual": 63.0,
+          "predicted": 59.8
+        },
+        {
+          "actual": 9.5,
+          "predicted": 9.9
+        },
+        {
+          "actual": 20.0,
+          "predicted": 20.7
+        },
+        {
+          "actual": 34.5,
+          "predicted": 35.1
+        },
+        {
+          "actual": 11.0,
+          "predicted": 11.6
+        },
+        {
+          "actual": 46.0,
+          "predicted": 44.3
+        }
+      ]
+    },
+    "kmeans": {
+      "k": 4,
+      "features": [
+        "trip_distance",
+        "fare_amount"
+      ],
+      "silhouette": 0.6428,
+      "clusters": [
+        {
+          "id": 0,
+          "size": 1624500,
+          "centroid": {
+            "trip_distance": 1.45,
+            "fare_amount": 11.2
+          }
+        },
+        {
+          "id": 1,
+          "size": 782400,
+          "centroid": {
+            "trip_distance": 3.85,
+            "fare_amount": 20.4
+          }
+        },
+        {
+          "id": 2,
+          "size": 298200,
+          "centroid": {
+            "trip_distance": 9.12,
+            "fare_amount": 38.6
+          }
+        },
+        {
+          "id": 3,
+          "size": 136810,
+          "centroid": {
+            "trip_distance": 17.45,
+            "fare_amount": 64.9
+          }
+        }
+      ],
+      "sample_points": [
+        {
+          "trip_distance": 0.9,
+          "fare_amount": 8.5,
+          "cluster": 0
+        },
+        {
+          "trip_distance": 1.4,
+          "fare_amount": 11.0,
+          "cluster": 0
+        },
+        {
+          "trip_distance": 1.8,
+          "fare_amount": 12.5,
+          "cluster": 0
+        },
+        {
+          "trip_distance": 2.1,
+          "fare_amount": 13.5,
+          "cluster": 0
+        },
+        {
+          "trip_distance": 3.1,
+          "fare_amount": 18.0,
+          "cluster": 1
+        },
+        {
+          "trip_distance": 3.9,
+          "fare_amount": 21.0,
+          "cluster": 1
+        },
+        {
+          "trip_distance": 4.6,
+          "fare_amount": 23.5,
+          "cluster": 1
+        },
+        {
+          "trip_distance": 5.2,
+          "fare_amount": 25.0,
+          "cluster": 1
+        },
+        {
+          "trip_distance": 7.8,
+          "fare_amount": 34.0,
+          "cluster": 2
+        },
+        {
+          "trip_distance": 9.4,
+          "fare_amount": 39.5,
+          "cluster": 2
+        },
+        {
+          "trip_distance": 10.6,
+          "fare_amount": 43.0,
+          "cluster": 2
+        },
+        {
+          "trip_distance": 11.8,
+          "fare_amount": 47.0,
+          "cluster": 2
+        },
+        {
+          "trip_distance": 15.9,
+          "fare_amount": 59.0,
+          "cluster": 3
+        },
+        {
+          "trip_distance": 17.3,
+          "fare_amount": 64.5,
+          "cluster": 3
+        },
+        {
+          "trip_distance": 18.8,
+          "fare_amount": 69.0,
+          "cluster": 3
+        },
+        {
+          "trip_distance": 20.4,
+          "fare_amount": 73.5,
+          "cluster": 3
+        }
+      ]
+    }
+  },
+  "timings": {
+    "load_clean": 11.42,
+    "analytics": 6.85,
+    "linear_regression": 14.31,
+    "kmeans": 12.18,
+    "total": 44.76
+  },
+  "data_prep": {
+    "operations_applied": [
+      "Dropped rows with null required fields",
+      "Removed duplicate records",
+      "Filtered invalid fares, zero/extreme distances, and invalid durations"
+    ],
+    "before_measures": {
+      "row_count": 2964624,
+      "column_count": 19,
+      "columns": [
+        {
+          "name": "VendorID",
+          "type": "bigint"
+        },
+        {
+          "name": "tpep_pickup_datetime",
+          "type": "timestamp_ntz"
+        },
+        {
+          "name": "tpep_dropoff_datetime",
+          "type": "timestamp_ntz"
+        },
+        {
+          "name": "passenger_count",
+          "type": "double"
+        },
+        {
+          "name": "trip_distance",
+          "type": "double"
+        },
+        {
+          "name": "PULocationID",
+          "type": "bigint"
+        },
+        {
+          "name": "fare_amount",
+          "type": "double"
+        },
+        {
+          "name": "tip_amount",
+          "type": "double"
+        },
+        {
+          "name": "total_amount",
+          "type": "double"
+        }
+      ],
+      "column_stats": [
+        {
+          "column": "passenger_count",
+          "missing_count": 140162,
+          "missing_percent": 4.73,
+          "distinct_count": 10
+        },
+        {
+          "column": "trip_distance",
+          "missing_count": 0,
+          "missing_percent": 0.0,
+          "distinct_count": 4482
+        },
+        {
+          "column": "fare_amount",
+          "missing_count": 0,
+          "missing_percent": 0.0,
+          "distinct_count": 8210
+        },
+        {
+          "column": "PULocationID",
+          "missing_count": 0,
+          "missing_percent": 0.0,
+          "distinct_count": 261
+        }
+      ]
+    },
+    "after_measures": {
+      "row_count": 2841910,
+      "column_count": 22,
+      "numeric_summary": [
+        {
+          "column": "trip_distance",
+          "min": 0.01,
+          "max": 148.6,
+          "mean": 3.31,
+          "median": 1.86,
+          "stddev": 4.21
+        },
+        {
+          "column": "fare_amount",
+          "min": 0.5,
+          "max": 420.0,
+          "mean": 18.42,
+          "median": 12.8,
+          "stddev": 16.84
+        },
+        {
+          "column": "duration_min",
+          "min": 0.1,
+          "max": 245.0,
+          "mean": 14.85,
+          "median": 11.7,
+          "stddev": 11.62
+        },
+        {
+          "column": "total_amount",
+          "min": 1.0,
+          "max": 485.2,
+          "mean": 27.04,
+          "median": 19.6,
+          "stddev": 21.15
+        }
+      ]
+    }
+  },
+  "feature_correlations": [
+    {
+      "feature": "trip_distance",
+      "pearson_r": 0.9142
+    },
+    {
+      "feature": "duration_min",
+      "pearson_r": 0.8316
+    },
+    {
+      "feature": "passenger_count",
+      "pearson_r": 0.0214
+    },
+    {
+      "feature": "pickup_hour",
+      "pearson_r": 0.0148
+    }
+  ]
+}

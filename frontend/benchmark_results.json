@@ -1,0 +1,160 @@
+{
+  "schema_version": "1.0",
+  "generated_at": "2026-12-20T11:58:57Z",
+  "source": "manual_benchmark",
+  "platform": "Microsoft Fabric",
+  "cluster": {
+    "workspace": "spark-project",
+    "lakehouse": "taxi_lakehouse",
+    "pool": "bench_small",
+    "node_size": "Small",
+    "vcpus": 4,
+    "memory_gb": 32,
+    "runtime": "Runtime 2.0 (Spark 4.1, Delta 4.2)",
+    "spark_version": "4.1.1.5.5.20261126.248993252"
+  },
+  "workload": {
+    "input_path": "Files/inputs/yellow_tripdata_2024-*.parquet",
+    "input_rows": 18356108,
+    "partitions": 128,
+    "partitions_fixed": true,
+    "warmup_runs": 1,
+    "timed_runs": 3,
+    "tasks": [
+      "groupby",
+      "ml"
+    ]
+  },
+  "rounds": [
+    {
+      "executors_requested": 1,
+      "executors_actual": 1,
+      "partitions": 128,
+      "rows": 5814,
+      "runs": [
+        {
+          "run": 1,
+          "groupby_sec": 4.226,
+          "ml_sec": 19.485
+        },
+        {
+          "run": 2,
+          "groupby_sec": 3.203,
+          "ml_sec": 19.188
+        },
+        {
+          "run": 3,
+          "groupby_sec": 3.252,
+          "ml_sec": 18.66
+        }
+      ],
+      "avg_groupby_sec": 3.56,
+      "avg_ml_sec": 19.111
+    },
+    {
+      "executors_requested": 2,
+      "executors_actual": 2,
+      "partitions": 128,
+      "rows": 5814,
+      "runs": [
+        {
+          "run": 1,
+          "groupby_sec": 3.206,
+          "ml_sec": 10.611
+        },
+        {
+          "run": 2,
+          "groupby_sec": 2.823,
+          "ml_sec": 10.295
+        },
+        {
+          "run": 3,
+          "groupby_sec": 2.964,
+          "ml_sec": 10.01
+        }
+      ],
+      "avg_groupby_sec": 2.998,
+      "avg_ml_sec": 10.305
+    },
+    {
+      "executors_requested": 4,
+      "executors_actual": 4,
+      "partitions": 128,
+      "rows": 5814,
+      "runs": [
+        {
+          "run": 1,
+          "groupby_sec": 1.849,
+          "ml_sec": 6.688
+        },
+        {
+          "run": 2,
+          "groupby_sec": 1.704,
+          "ml_sec": 6.604
+        },
+        {
+          "run": 3,
+          "groupby_sec": 1.606,
+          "ml_sec": 6.473
+        }
+      ],
+      "avg_groupby_sec": 1.72,
+      "avg_ml_sec": 6.588
+    },
+    {
+      "executors_requested": 8,
+      "executors_actual": 8,
+      "partitions": 128,
+      "rows": 5814,
+      "runs": [
+        {
+          "run": 1,
+          "groupby_sec": 0.805,
+          "ml_sec": 3.575
+        },
+        {
+          "run": 2,
+          "groupby_sec": 0.826,
+          "ml_sec": 3.554
+        },
+        {
+          "run": 3,
+          "groupby_sec": 0.77,
+          "ml_sec": 3.335
+        }
+      ],
+      "avg_groupby_sec": 0.8,
+      "avg_ml_sec": 3.488
+    }
+  ],
+  "scaling": [
+    {
+      "executors": 1,
+      "groupby_speedup": 1.0,
+      "groupby_efficiency": 1.0,
+      "ml_speedup": 1.0,
+      "ml_efficiency": 1.0
+    },
+    {
+      "executors": 2,
+      "groupby_speedup": 1.1875,
+      "groupby_efficiency": 0.5938,
+      "ml_speedup": 1.8545,
+      "ml_efficiency": 0.9273
+    },
+    {
+      "executors": 4,
+      "groupby_speedup": 2.0698,
+      "groupby_efficiency": 0.5174,
+      "ml_speedup": 2.9009,
+      "ml_efficiency": 0.7252
+    },
+    {
+      "executors": 8,
+      "groupby_speedup": 4.45,
+      "groupby_efficiency": 0.5563,
+      "ml_speedup": 5.4791,
+      "ml_efficiency": 0.6849
+    }
+  ]
+}
