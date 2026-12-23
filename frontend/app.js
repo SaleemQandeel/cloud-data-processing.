@@ -847,7 +847,7 @@ function renderBenchmark(data) {
   const idealSpeedup = scaling.map((s) => s.executors);
   const efficiencyValues = scaling.map((s) => s.groupby_efficiency);
   const mlEfficiencyValues = scaling.map((s) => s.ml_efficiency);
-  const idealEfficiency = scaling.map((s) => (s.executors ? Number((1 / s.executors).toFixed(4)) : null));
+  const idealEfficiency = scaling.map((s) => (s.executors ? 1.0 : null));
 
   destroyChart("speedupChart");
   charts.speedupChart = new Chart(document.getElementById("speedupChart"), {
@@ -878,7 +878,7 @@ function renderBenchmark(data) {
       datasets: [
         { label: "groupBy Efficiency", data: efficiencyValues, borderColor: "#0d6efd", backgroundColor: "rgba(13, 110, 253, 0.12)", tension: 0.2, fill: false, spanGaps: true },
         { label: "ML Efficiency", data: mlEfficiencyValues, borderColor: "#198754", backgroundColor: "rgba(25, 135, 84, 0.12)", tension: 0.2, fill: false, spanGaps: true },
-        { label: "Ideal Efficiency (1/N)", data: idealEfficiency, borderColor: "#adb5bd", borderDash: [5, 5], pointRadius: 0, fill: false, spanGaps: true },
+        { label: "Ideal Efficiency (1.0)", data: idealEfficiency, borderColor: "#adb5bd", borderDash: [5, 5], pointRadius: 0, fill: false, spanGaps: true },
       ],
     },
     options: {

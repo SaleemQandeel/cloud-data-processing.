@@ -24,6 +24,7 @@ except ImportError:  # standalone script: add this folder to sys.path
     import taxi_helpers
 
 try:  # PySpark is available in Fabric/Spark; guarded so tests can import pure helpers.
+    from pyspark import StorageLevel
     from pyspark.ml.clustering import KMeans
     from pyspark.ml.evaluation import ClusteringEvaluator, RegressionEvaluator
     from pyspark.ml.feature import StandardScaler, VectorAssembler
@@ -33,6 +34,7 @@ try:  # PySpark is available in Fabric/Spark; guarded so tests can import pure h
     from pyspark.sql import functions as F
     PYSPARK_AVAILABLE = True
 except ImportError:
+    StorageLevel = None
     KMeans = RegressionEvaluator = ClusteringEvaluator = None
     StandardScaler = VectorAssembler = LinearRegression = Correlation = None
     SparkSession = F = None
@@ -207,48 +209,46 @@ def validate_filter_expr(df, expr):
 
 def compute_prep_measures(df, row_count):
     columns = [{"name": name, "type": dtype} for name, dtype in df.dtypes]
-    null_exprs = [F.sum(F.when(F.col(c).isNull(), 1).otherwise(0)).alias(c) for c in df.columns]
-    distinct_exprs = [F.countDistinct(F.col(c)).alias(c) for c in df.columns]
+    num_cols = [
+        name for name, dtype in df.dtypes
+        if dtype.split("(")[0].lower() in ("int", "bigint", "double", "float", "decimal")
+    ]
+    agg_exprs = []
+    for c in df.columns:
+        agg_exprs.append(F.sum(F.when(F.col(c).isNull(), 1).otherwise(0)).alias(f"{c}__null"))
+        agg_exprs.append(F.approx_count_distinct(F.col(c)).alias(f"{c}__distinct"))
+    for c in num_cols:
+        agg_exprs.extend([
+            F.min(F.col(c)).alias(f"{c}__min"),
+            F.max(F.col(c)).alias(f"{c}__max"),
+            F.mean(F.col(c)).alias(f"{c}__mean"),
+            F.percentile_approx(F.col(c), 0.5).alias(f"{c}__median"),
+            F.stddev(F.col(c)).alias(f"{c}__stddev"),
+        ])
 
-    null_row = df.agg(*null_exprs).collect()[0].asDict() if df.columns else {}
-    distinct_row = df.agg(*distinct_exprs).collect()[0].asDict() if df.columns else {}
+    row = df.agg(*agg_exprs).collect()[0].asDict() if agg_exprs else {}
 
     column_stats = []
     for c in df.columns:
-        nulls = int(null_row.get(c) or 0)
+        nulls = int(row.get(f"{c}__null") or 0)
         pct = round((nulls / row_count) * 100, 2) if row_count > 0 else 0.0
         column_stats.append({
             "column": c,
             "missing_count": nulls,
             "missing_percent": pct,
-            "distinct_count": int(distinct_row.get(c) or 0),
+            "distinct_count": int(row.get(f"{c}__distinct") or 0),
         })
 
-    num_cols = [
-        name for name, dtype in df.dtypes
-        if dtype.split("(")[0].lower() in ("int", "bigint", "double", "float", "decimal")
-    ]
     numeric_summary = []
-    if num_cols:
-        agg_exprs = []
-        for c in num_cols:
-            agg_exprs.extend([
-                F.min(F.col(c)).alias(f"{c}__min"),
-                F.max(F.col(c)).alias(f"{c}__max"),
-                F.mean(F.col(c)).alias(f"{c}__mean"),
-                F.percentile_approx(F.col(c), 0.5).alias(f"{c}__median"),
-                F.stddev(F.col(c)).alias(f"{c}__stddev"),
-            ])
-        row = df.agg(*agg_exprs).collect()[0].asDict()
-        for c in num_cols:
-            numeric_summary.append({
-                "column": c,
-                "min": safe_round(row.get(f"{c}__min"), 3),
-                "max": safe_round(row.get(f"{c}__max"), 3),
-                "mean": safe_round(row.get(f"{c}__mean"), 3),
-                "median": safe_round(row.get(f"{c}__median"), 3),
-                "stddev": safe_round(row.get(f"{c}__stddev"), 3),
-            })
+    for c in num_cols:
+        numeric_summary.append({
+            "column": c,
+            "min": safe_round(row.get(f"{c}__min"), 3),
+            "max": safe_round(row.get(f"{c}__max"), 3),
+            "mean": safe_round(row.get(f"{c}__mean"), 3),
+            "median": safe_round(row.get(f"{c}__median"), 3),
+            "stddev": safe_round(row.get(f"{c}__stddev"), 3),
+        })
 
     return {
         "row_count": row_count,
@@ -364,9 +364,25 @@ def run_analysis(spark, params):
     run_id = cfg["run_id"]
     df = None
     raw_df = None
+    train_df = None
+    test_df = None
+    preds = None
+    km_vec = None
+    km_scaled = None
+    clustered = None
     total_start = time.time()
     try:
         workers, cores = get_cluster_info(spark, cfg["workers"])
+        shuffle_parts = max(min(int(cores or 8) * 2, 64), 16)
+        for conf_key, conf_val in (
+            ("spark.sql.shuffle.partitions", str(shuffle_parts)),
+            ("spark.sql.adaptive.enabled", "true"),
+            ("spark.sql.adaptive.coalescePartitions.enabled", "true"),
+        ):
+            try:
+                spark.conf.set(conf_key, conf_val)
+            except Exception:
+                pass
 
         # 1. Load, validate, and prepare (all in-memory; no intermediate Parquet copy)
         t0 = time.time()
@@ -468,15 +484,21 @@ def run_analysis(spark, params):
         lr_vec = VectorAssembler(inputCols=lr_features, outputCol="features", handleInvalid="skip").transform(lr_df)
 
         train_df, test_df = lr_vec.randomSplit([0.8, 0.2], seed=42)
+        train_df = train_df.cache()
+        test_df = test_df.cache()
         train_rows = train_df.count()
         test_rows = test_df.count()
         if test_rows == 0:
+            try:
+                test_df.unpersist()
+            except Exception:
+                pass
             test_df = train_df
             test_rows = train_rows
 
-        lr = LinearRegression(featuresCol="features", labelCol="fare_amount", maxIter=50)
+        lr = LinearRegression(featuresCol="features", labelCol="fare_amount", maxIter=50, aggregationDepth=3)
         lr_model = lr.fit(train_df)
-        preds = lr_model.transform(test_df)
+        preds = lr_model.transform(test_df).cache()
 
         rmse = RegressionEvaluator(labelCol="fare_amount", predictionCol="prediction", metricName="rmse").evaluate(preds)
         mae = RegressionEvaluator(labelCol="fare_amount", predictionCol="prediction", metricName="mae").evaluate(preds)
@@ -492,18 +514,32 @@ def run_analysis(spark, params):
             }
             for r in preds.select("fare_amount", "prediction").limit(200).collect()
         ]
+        for tmp_df in (preds, train_df, test_df):
+            if tmp_df is not None:
+                try:
+                    tmp_df.unpersist()
+                except Exception:
+                    pass
+        preds = None
+        train_df = None
+        test_df = None
         t_lr = round(time.time() - t2, 3)
 
         # 4. Unsupervised Learning: K-Means Clustering (trip_distance & fare_amount)
         t3 = time.time()
         km_features = ["trip_distance", "fare_amount"]
         km_df = df.select([F.col(c).cast("double") for c in km_features]).dropna()
-        km_vec = VectorAssembler(inputCols=km_features, outputCol="raw_features", handleInvalid="skip").transform(km_df)
-        km_scaled = StandardScaler(inputCol="raw_features", outputCol="features", withStd=True, withMean=True).fit(km_vec).transform(km_vec)
+        km_vec = VectorAssembler(inputCols=km_features, outputCol="raw_features", handleInvalid="skip").transform(km_df).cache()
+        km_scaled = StandardScaler(inputCol="raw_features", outputCol="features", withStd=True, withMean=True).fit(km_vec).transform(km_vec).cache()
+        try:
+            km_vec.unpersist()
+        except Exception:
+            pass
+        km_vec = None
 
         kmeans = KMeans(featuresCol="features", k=cfg["k_clusters"], seed=42, maxIter=30)
         km_model = kmeans.fit(km_scaled)
-        clustered = km_model.transform(km_scaled)
+        clustered = km_model.transform(km_scaled).cache()
 
         silhouette = ClusteringEvaluator(featuresCol="features", metricName="silhouette").evaluate(clustered)
 
@@ -537,6 +573,14 @@ def run_analysis(spark, params):
             }
             for r in clustered.select("trip_distance", "fare_amount", "prediction").limit(500).collect()
         ]
+        for tmp_df in (clustered, km_scaled):
+            if tmp_df is not None:
+                try:
+                    tmp_df.unpersist()
+                except Exception:
+                    pass
+        clustered = None
+        km_scaled = None
         t_km = round(time.time() - t3, 3)
         t_total = round(time.time() - total_start, 3)
 
@@ -629,11 +673,12 @@ def run_analysis(spark, params):
                 df.unpersist()
             except Exception:
                 pass
-        if raw_df is not None:
-            try:
-                raw_df.unpersist()
-            except Exception:
-                pass
+        for tmp_df in (raw_df, train_df, test_df, preds, km_vec, km_scaled, clustered):
+            if tmp_df is not None:
+                try:
+                    tmp_df.unpersist()
+                except Exception:
+                    pass
 
 
 def build_arg_parser():
