@@ -792,7 +792,13 @@ document.getElementById("jobForm").addEventListener("submit", async (e) => {
   }
 });
 
+let benchmarkData = { baseline: null, optimized: null };
+
 document.addEventListener("DOMContentLoaded", async () => {
+  const modeSelect = document.getElementById("benchmarkModeSelect");
+  if (modeSelect) {
+    modeSelect.addEventListener("change", () => renderBenchmarkView());
+  }
   await updateModeUI();
   await loadDatasets();
   await loadJobs();
@@ -809,57 +815,179 @@ async function loadBenchmark() {
   const tbody = document.getElementById("benchmarkTbody");
   if (!metaEl || !tbody) return;
   try {
-    const res = await fetch("benchmark_results.json", { cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    renderBenchmark(data);
+    const baseRes = await fetch("benchmark_results.json", { cache: "no-store" });
+    if (!baseRes.ok) throw new Error(`HTTP ${baseRes.status}`);
+    const baseline = await baseRes.json();
+
+    let optimized = null;
+    try {
+      const optRes = await fetch("benchmark_results_optimized.json", { cache: "no-store" });
+      if (optRes.ok) optimized = await optRes.json();
+    } catch (_err) {
+      optimized = null;
+    }
+
+    benchmarkData = { baseline, optimized };
+    renderBenchmarkView();
   } catch (err) {
+    benchmarkData = { baseline: null, optimized: null };
     metaEl.textContent = `Could not load benchmark_results.json (${err.message}). Run Fabric_Taxi_Benchmark.ipynb manually and copy the result next to index.html.`;
-    tbody.innerHTML = `<tr><td colspan="9" class="text-center text-muted py-3">No benchmark data available.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10" class="text-center text-muted py-3">No benchmark data available.</td></tr>`;
     destroyChart("speedupChart");
     destroyChart("efficiencyChart");
   }
 }
 
-function renderBenchmark(data) {
-  const rounds = data.rounds || [];
-  const scaling = data.scaling || [];
-  const cluster = data.cluster || {};
-  const workload = data.workload || {};
+function renderBenchmarkView() {
+  const modeSelect = document.getElementById("benchmarkModeSelect");
+  let mode = modeSelect ? modeSelect.value : "compare";
+  const baseline = benchmarkData.baseline;
+  const optimized = benchmarkData.optimized;
+  if (!baseline && !optimized) return;
+  if (mode === "optimized" && !optimized) mode = "baseline";
+  if (mode === "compare" && !optimized) mode = "baseline";
+
+  const active = mode === "optimized" ? optimized : baseline;
+  const cluster = active.cluster || {};
+  const workload = active.workload || {};
   const metaEl = document.getElementById("benchmarkMeta");
   const tbody = document.getElementById("benchmarkTbody");
   const partitionsText = workload.partitions != null ? workload.partitions : "n/a";
   const fixedText = workload.partitions_fixed === false ? "not fixed" : "fixed";
-  const noteHtml = data.notes ? `<div class="text-muted mt-1">${escapeHtml(data.notes)}</div>` : "";
-  metaEl.innerHTML = `
-    <strong>${escapeHtml(data.platform || "Microsoft Fabric")}</strong> |
-    ${escapeHtml(cluster.pool || "N/A")} - ${escapeHtml(cluster.node_size || "N/A")} node
-    (${escapeHtml(cluster.vcpus ?? "-")} vCPUs, ${escapeHtml(cluster.memory_gb ?? "-")} GB) |
-    ${escapeHtml(cluster.runtime || `Spark ${cluster.spark_version || "-"}`)} |
-    Partitions: <strong>${escapeHtml(partitionsText)}</strong> (${fixedText}) |
-    Timed runs per round: ${escapeHtml(workload.timed_runs ?? "-")} |
-    Generated: ${escapeHtml(data.generated_at || "-")}
-    ${noteHtml}`;
+  const inputRowsText = workload.input_rows != null ? Number(workload.input_rows).toLocaleString() : "-";
 
-  const labels = scaling.map((s) => `N=${s.executors}`);
-  const speedupValues = scaling.map((s) => s.groupby_speedup);
-  const mlSpeedupValues = scaling.map((s) => s.ml_speedup);
-  const idealSpeedup = scaling.map((s) => s.executors);
-  const efficiencyValues = scaling.map((s) => s.groupby_efficiency);
-  const mlEfficiencyValues = scaling.map((s) => s.ml_efficiency);
-  const idealEfficiency = scaling.map((s) => (s.executors ? 1.0 : null));
+  if (mode === "compare") {
+    const b1 = (baseline.rounds || []).find((r) => r.executors_requested === 1);
+    const b2 = (baseline.rounds || []).find((r) => r.executors_requested === 2);
+    const b8 = (baseline.rounds || []).find((r) => r.executors_requested === 8);
+    const o1 = (optimized.rounds || []).find((r) => r.executors_requested === 1);
+    const o2 = (optimized.rounds || []).find((r) => r.executors_requested === 2);
+    const o8 = (optimized.rounds || []).find((r) => r.executors_requested === 8);
+    const s2b = (baseline.scaling || []).find((s) => s.executors === 2);
+    const s2o = (optimized.scaling || []).find((s) => s.executors === 2);
+    const s4b = (baseline.scaling || []).find((s) => s.executors === 4);
+    const s4o = (optimized.scaling || []).find((s) => s.executors === 4);
+    const pct = (b, o) => (b && o ? `${(((o - b) / b) * 100).toFixed(1)}%` : "-");
+    const cross = b1 && o8 ? `${(b1.avg_groupby_sec / o8.avg_groupby_sec).toFixed(2)}x` : "-";
+
+    metaEl.innerHTML = `
+      <strong>${escapeHtml(active.platform || "Microsoft Fabric")}</strong> |
+      ${escapeHtml(cluster.pool || "N/A")} - ${escapeHtml(cluster.node_size || "N/A")} node
+      (${escapeHtml(cluster.vcpus ?? "-")} vCPUs, ${escapeHtml(cluster.memory_gb ?? "-")} GB) |
+      ${escapeHtml(inputRowsText)} rows | Partitions: <strong>${escapeHtml(partitionsText)}</strong> (${fixedText}) |
+      Timed runs: ${escapeHtml(workload.timed_runs ?? "-")}
+      <div class="mt-1">
+        <span class="badge bg-primary me-1">groupBy Gain</span>
+        N=1: ${b1?.avg_groupby_sec?.toFixed(3) ?? "-"}s -&gt; <strong>${o1?.avg_groupby_sec?.toFixed(3) ?? "-"}s (${pct(b1?.avg_groupby_sec, o1?.avg_groupby_sec)})</strong> |
+        N=2: ${b2?.avg_groupby_sec?.toFixed(3) ?? "-"}s -&gt; <strong>${o2?.avg_groupby_sec?.toFixed(3) ?? "-"}s (${pct(b2?.avg_groupby_sec, o2?.avg_groupby_sec)}, Eff ${s2b ? (s2b.groupby_efficiency * 100).toFixed(1) : "-"}% -&gt; ${s2o ? (s2o.groupby_efficiency * 100).toFixed(1) : "-"}%)</strong> |
+        N=8: ${b8?.avg_groupby_sec?.toFixed(3) ?? "-"}s -&gt; <strong>${o8?.avg_groupby_sec?.toFixed(3) ?? "-"}s (${pct(b8?.avg_groupby_sec, o8?.avg_groupby_sec)}, ${cross} vs baseline T1)</strong>
+      </div>
+      <div class="text-muted mt-1">
+        <span class="badge bg-success me-1">ML Trade-off</span>
+        N=4 Eff ${s4b ? (s4b.ml_efficiency * 100).toFixed(1) : "-"}% -&gt; ${s4o ? (s4o.ml_efficiency * 100).toFixed(1) : "-"}%; slight slowdown at N=1,2,8 from single-pass cache overhead, aggregationDepth=3 on 6 features, and hash-key skew.
+      </div>`;
+  } else {
+    const modeTag = mode === "optimized" ? "Optimized (shuffle=32, key-aligned)" : "Baseline (default Spark config)";
+    metaEl.innerHTML = `
+      <strong>${escapeHtml(active.platform || "Microsoft Fabric")}</strong> |
+      <strong>${escapeHtml(modeTag)}</strong> |
+      ${escapeHtml(cluster.pool || "N/A")} - ${escapeHtml(cluster.node_size || "N/A")} node
+      (${escapeHtml(cluster.vcpus ?? "-")} vCPUs, ${escapeHtml(cluster.memory_gb ?? "-")} GB) |
+      ${escapeHtml(inputRowsText)} rows | Partitions: <strong>${escapeHtml(partitionsText)}</strong> (${fixedText}) |
+      Timed runs: ${escapeHtml(workload.timed_runs ?? "-")} |
+      Generated: ${escapeHtml(active.generated_at || "-")}`;
+  }
+
+  const refScaling = (mode === "optimized" ? optimized : baseline).scaling || [];
+  const labels = refScaling.map((s) => `N=${s.executors}`);
+  const idealSpeedup = refScaling.map((s) => s.executors);
+  const idealEfficiency = refScaling.map((s) => (s.executors ? 1.0 : null));
+
+  const speedupDatasets = [];
+  const efficiencyDatasets = [];
+
+  const pushSeries = (ds, labelPrefix, isDashed, gbColor, mlColor, width) => {
+    const sc = ds.scaling || [];
+    const dash = isDashed ? [6, 4] : [];
+    const pointR = isDashed ? 3 : 4;
+    speedupDatasets.push({
+      label: `groupBy ${labelPrefix}`,
+      data: sc.map((s) => s.groupby_speedup),
+      borderColor: gbColor,
+      borderDash: dash,
+      borderWidth: width,
+      pointRadius: pointR,
+      tension: 0.2,
+      fill: false,
+      spanGaps: true,
+    });
+    speedupDatasets.push({
+      label: `ML ${labelPrefix}`,
+      data: sc.map((s) => s.ml_speedup),
+      borderColor: mlColor,
+      borderDash: dash,
+      borderWidth: width,
+      pointRadius: pointR,
+      tension: 0.2,
+      fill: false,
+      spanGaps: true,
+    });
+    efficiencyDatasets.push({
+      label: `groupBy ${labelPrefix}`,
+      data: sc.map((s) => s.groupby_efficiency),
+      borderColor: gbColor,
+      borderDash: dash,
+      borderWidth: width,
+      pointRadius: pointR,
+      tension: 0.2,
+      fill: false,
+      spanGaps: true,
+    });
+    efficiencyDatasets.push({
+      label: `ML ${labelPrefix}`,
+      data: sc.map((s) => s.ml_efficiency),
+      borderColor: mlColor,
+      borderDash: dash,
+      borderWidth: width,
+      pointRadius: pointR,
+      tension: 0.2,
+      fill: false,
+      spanGaps: true,
+    });
+  };
+
+  if (mode === "compare") {
+    pushSeries(optimized, "Optimized", false, "#0d6efd", "#198754", 2.5);
+    pushSeries(baseline, "Baseline", true, "#93c5fd", "#86efac", 1.8);
+  } else if (mode === "optimized") {
+    pushSeries(optimized, "Optimized", false, "#0d6efd", "#198754", 2.4);
+  } else {
+    pushSeries(baseline, "Baseline", false, "#0d6efd", "#198754", 2.4);
+  }
+
+  speedupDatasets.push({
+    label: "Ideal Speedup (N)",
+    data: idealSpeedup,
+    borderColor: "#adb5bd",
+    borderDash: [3, 3],
+    pointRadius: 0,
+    fill: false,
+    spanGaps: true,
+  });
+  efficiencyDatasets.push({
+    label: "Ideal Efficiency (1.0)",
+    data: idealEfficiency,
+    borderColor: "#adb5bd",
+    borderDash: [3, 3],
+    pointRadius: 0,
+    fill: false,
+    spanGaps: true,
+  });
 
   destroyChart("speedupChart");
   charts.speedupChart = new Chart(document.getElementById("speedupChart"), {
     type: "line",
-    data: {
-      labels,
-      datasets: [
-        { label: "groupBy Speedup", data: speedupValues, borderColor: "#0d6efd", backgroundColor: "rgba(13, 110, 253, 0.12)", tension: 0.2, fill: false, spanGaps: true },
-        { label: "ML Speedup", data: mlSpeedupValues, borderColor: "#198754", backgroundColor: "rgba(25, 135, 84, 0.12)", tension: 0.2, fill: false, spanGaps: true },
-        { label: "Ideal Speedup (N)", data: idealSpeedup, borderColor: "#adb5bd", borderDash: [5, 5], pointRadius: 0, fill: false, spanGaps: true },
-      ],
-    },
+    data: { labels, datasets: speedupDatasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -873,14 +1001,7 @@ function renderBenchmark(data) {
   destroyChart("efficiencyChart");
   charts.efficiencyChart = new Chart(document.getElementById("efficiencyChart"), {
     type: "line",
-    data: {
-      labels,
-      datasets: [
-        { label: "groupBy Efficiency", data: efficiencyValues, borderColor: "#0d6efd", backgroundColor: "rgba(13, 110, 253, 0.12)", tension: 0.2, fill: false, spanGaps: true },
-        { label: "ML Efficiency", data: mlEfficiencyValues, borderColor: "#198754", backgroundColor: "rgba(25, 135, 84, 0.12)", tension: 0.2, fill: false, spanGaps: true },
-        { label: "Ideal Efficiency (1.0)", data: idealEfficiency, borderColor: "#adb5bd", borderDash: [5, 5], pointRadius: 0, fill: false, spanGaps: true },
-      ],
-    },
+    data: { labels, datasets: efficiencyDatasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
@@ -891,26 +1012,40 @@ function renderBenchmark(data) {
     },
   });
 
-  const scalingByExecutors = {};
-  scaling.forEach((s) => { scalingByExecutors[s.executors] = s; });
   const fmt = (value, digits = 3) => (value == null ? "-" : Number(value).toFixed(digits));
   const raw = (value) => (value == null ? "not recorded" : escapeHtml(value));
-  tbody.innerHTML = rounds.length
-    ? rounds
-        .map((r) => {
-          const scalingRow = scalingByExecutors[r.executors_requested] || {};
-          return `<tr>
-            <td>${escapeHtml(r.executors_requested)} / ${raw(r.executors_actual)}</td>
-            <td>${raw(r.partitions)}</td>
-            <td>${escapeHtml((r.rows ?? 0).toLocaleString())}</td>
-            <td>${fmt(r.avg_groupby_sec)}</td>
-            <td>${fmt(r.avg_ml_sec)}</td>
-            <td>${fmt(scalingRow.groupby_speedup, 4)}</td>
-            <td>${fmt(scalingRow.groupby_efficiency, 4)}</td>
-            <td>${fmt(scalingRow.ml_speedup, 4)}</td>
-            <td>${fmt(scalingRow.ml_efficiency, 4)}</td>
-          </tr>`;
-        })
-        .join("")
-    : `<tr><td colspan="9" class="text-center text-muted py-3">No benchmark rounds recorded.</td></tr>`;
+  const buildRows = (ds, badgeHtml) => {
+    const scByN = {};
+    (ds.scaling || []).forEach((s) => { scByN[s.executors] = s; });
+    return (ds.rounds || []).map((r) => {
+      const sRow = scByN[r.executors_requested] || {};
+      return `<tr>
+        <td>${badgeHtml}</td>
+        <td>${escapeHtml(r.executors_requested)} / ${raw(r.executors_actual)}</td>
+        <td>${raw(r.partitions)}</td>
+        <td>${escapeHtml((r.rows ?? 0).toLocaleString())}</td>
+        <td>${fmt(r.avg_groupby_sec)}</td>
+        <td>${fmt(r.avg_ml_sec)}</td>
+        <td>${fmt(sRow.groupby_speedup, 4)}</td>
+        <td>${fmt(sRow.groupby_efficiency, 4)}</td>
+        <td>${fmt(sRow.ml_speedup, 4)}</td>
+        <td>${fmt(sRow.ml_efficiency, 4)}</td>
+      </tr>`;
+    });
+  };
+
+  let allRows = [];
+  if (mode === "compare") {
+    allRows = allRows
+      .concat(buildRows(baseline, '<span class="badge bg-secondary">Baseline</span>'))
+      .concat(buildRows(optimized, '<span class="badge bg-primary">Optimized</span>'));
+  } else if (mode === "optimized") {
+    allRows = buildRows(optimized, '<span class="badge bg-primary">Optimized</span>');
+  } else {
+    allRows = buildRows(baseline, '<span class="badge bg-secondary">Baseline</span>');
+  }
+
+  tbody.innerHTML = allRows.length
+    ? allRows.join("")
+    : `<tr><td colspan="10" class="text-center text-muted py-3">No benchmark rounds recorded.</td></tr>`;
 }

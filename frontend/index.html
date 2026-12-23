@@ -357,9 +357,16 @@
       <!-- TAB 6: BENCHMARK -->
       <div class="tab-pane fade" id="tab-benchmark" role="tabpanel">
         <div class="card mb-4">
-          <div class="card-header d-flex justify-content-between align-items-center">
-            <span>Manual Fabric Benchmark — Speedup &amp; Efficiency (<code>benchmark_results.json</code>)</span>
-            <button class="btn btn-sm btn-outline-secondary" type="button" onclick="loadBenchmark()">Refresh</button>
+          <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>Manual Fabric Benchmark - Speedup &amp; Efficiency (Before vs After Optimization)</span>
+            <div class="d-flex align-items-center gap-2">
+              <select id="benchmarkModeSelect" class="form-select form-select-sm w-auto" aria-label="Benchmark view mode">
+                <option value="compare" selected>Compare: Baseline vs Optimized</option>
+                <option value="optimized">Optimized Only (shuffle=32, key-aligned)</option>
+                <option value="baseline">Baseline Only (default Spark config)</option>
+              </select>
+              <button class="btn btn-sm btn-outline-secondary" type="button" onclick="loadBenchmark()">Refresh</button>
+            </div>
           </div>
           <div class="card-body">
             <p class="small text-muted mb-3" id="benchmarkMeta">Loading benchmark_results.json ...</p>
@@ -382,6 +389,7 @@
               <table class="table table-sm table-bordered align-middle mb-0">
                 <thead class="table-light">
                   <tr>
+                    <th>Mode</th>
                     <th>Executors (req / actual)</th>
                     <th>Partitions</th>
                     <th>Rows (groupBy)</th>
@@ -394,16 +402,16 @@
                   </tr>
                 </thead>
                 <tbody id="benchmarkTbody">
-                  <tr><td colspan="9" class="text-center text-muted py-3">No benchmark data loaded.</td></tr>
+                  <tr><td colspan="10" class="text-center text-muted py-3">No benchmark data loaded.</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
         </div>
         <p class="small text-muted mt-3 mb-0">
-          The manual benchmark notebook (<code>Fabric_Taxi_Benchmark.ipynb</code>) writes
-          <code>Files/benchmarks/benchmark_results.json</code> in OneLake after every round (N executors).
-          Copy that file next to <code>index.html</code> as <code>benchmark_results.json</code> to refresh these charts.
+          Compares <code>benchmark_results.json</code> (Baseline, <code>shuffle=200</code>) against
+          <code>benchmark_results_optimized.json</code> (Optimized, <code>shuffle=32</code>, key-aligned repartitioning)
+          written by <code>Fabric_Taxi_Benchmark.ipynb</code> in OneLake.
         </p>
       </div>
     </div>
