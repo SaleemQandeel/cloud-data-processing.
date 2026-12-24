@@ -52,13 +52,20 @@ function normalizeStatus(raw) {
   return s || "queued";
 }
 
+function parseUtcMs(ts) {
+  if (!ts) return NaN;
+  const s = String(ts).trim();
+  const hasZone = /([Zz]|[+-]\d{2}:?\d{2})$/.test(s);
+  return Date.parse(hasZone ? s : `${s}Z`);
+}
+
 function normalizeJob(j) {
   if (!j || typeof j !== "object") return j;
   const startTime = j.startTime || j.start_time || j.startedAt || j.createdAt || null;
   const endTime = j.endTime || j.end_time || j.completedAt || j.finishedAt || null;
   let durationSec = j.durationSec ?? j.duration_sec ?? j.duration ?? null;
   if (durationSec == null && startTime && endTime) {
-    const ms = Date.parse(endTime) - Date.parse(startTime);
+    const ms = parseUtcMs(endTime) - parseUtcMs(startTime);
     if (Number.isFinite(ms) && ms >= 0) durationSec = Number((ms / 1000).toFixed(2));
   }
   const errRaw = j.errorMessage ?? j.error_message ?? j.error ?? j.failureReason ?? null;
@@ -195,7 +202,7 @@ function formatElapsed(ms) {
 }
 
 function parseTimeMs(value) {
-  const parsed = Date.parse(value || "");
+  const parsed = parseUtcMs(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
