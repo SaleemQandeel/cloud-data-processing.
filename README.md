@@ -47,4 +47,4 @@ Lakehouse `taxi_lakehouse` (workspace `spark-project`):
 - `Files/inputs/` — uploaded Parquet, CSV, or JSON datasets.
 - `Files/outputs/<job_id>/result.json` — main analysis output JSON.
 - `Files/outputs/<job_id>/tasks/*.json` — 7 per-task JSON files (`data_prep`, `overview`, `time_aggregation`, `top_zones`, `feature_correlation`, `linear_regression`, `kmeans`).
-- `Files/benchmarks/benchmark_results.json` — manual scaling benchmark output (`N = 1, 2, 4, 8`)
+- `Files/benchmarks/benchmark_results.json` — manual scaling benchmark output (`N = 1, 2, 4, 8`).
