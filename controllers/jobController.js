@@ -24,6 +24,18 @@ function formatError(error) {
     }
 }
 
+function normalizeUtcIso(ts) {
+    if (!ts) {
+        return new Date().toISOString();
+    }
+
+    const s = String(ts).trim().replace(/(\.\d{3})\d+/, "$1");
+    const hasZone = /([Zz]|[+-]\d{2}:?\d{2})$/.test(s);
+    const parsed = Date.parse(hasZone ? s : `${s}Z`);
+
+    return Number.isFinite(parsed) ? new Date(parsed).toISOString() : s;
+}
+
 async function monitorJobInBackground(jobId, fabricJobId) {
     try {
         const result = await waitForJobCompletion(
@@ -38,7 +50,7 @@ async function monitorJobInBackground(jobId, fabricJobId) {
         await Job.update(jobId, {
             status: result.status,
             fabricStatus: result.status,
-            completedAt: result.endTimeUtc || new Date().toISOString(),
+            completedAt: normalizeUtcIso(result.endTimeUtc),
             error: formatError(result.failureReason)
         });
 

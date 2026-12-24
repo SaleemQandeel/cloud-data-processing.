@@ -54,7 +54,7 @@ function normalizeStatus(raw) {
 
 function parseUtcMs(ts) {
   if (!ts) return NaN;
-  const s = String(ts).trim();
+  const s = String(ts).trim().replace(/(\.\d{3})\d+/, "$1");
   const hasZone = /([Zz]|[+-]\d{2}:?\d{2})$/.test(s);
   return Date.parse(hasZone ? s : `${s}Z`);
 }
