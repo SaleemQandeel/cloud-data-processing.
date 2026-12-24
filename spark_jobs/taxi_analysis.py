@@ -456,7 +456,7 @@ def run_analysis(spark, params):
         top_zones = [
             {
                 "zone_id": int(r["PULocationID"]),
-                "zone_name": None,
+                "zone_name": taxi_helpers.get_zone_name(r["PULocationID"]),
                 "trips": int(r["trips"]),
                 "avg_fare": safe_round(r["avg_fare"], 2, 0.0),
             }
